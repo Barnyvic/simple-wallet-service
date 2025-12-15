@@ -1,0 +1,592 @@
+{
+  "info": {
+    "name": "Simple Wallet Service",
+    "description": "A collection of API endpoints for the Simple Wallet Service.\n\nThis service supports:\n- Creating wallets with USD currency\n- Funding wallets\n- Transferring funds between wallets\n- Fetching wallet details and transaction history\n- Idempotency for fund and transfer operations",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "simple-wallet-service"
+  },
+  "item": [
+    {
+      "name": "Wallets",
+      "item": [
+        {
+          "name": "Create Wallet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const response = pm.response.json();",
+                  "    pm.environment.set('wallet_id', response.id);",
+                  "    console.log('Wallet ID saved:', response.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currency\": \"USD\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/wallets",
+              "host": ["{{base_url}}"],
+              "path": ["wallets"]
+            },
+            "description": "Creates a new wallet with USD currency. The wallet starts with a balance of 0.\n\n**Request Body:**\n- `currency` (string, required): Must be \"USD\"\n\n**Response:**\n- `id` (string): Unique wallet identifier (UUID)\n- `currency` (string): Wallet currency (USD)\n- `balance` (number): Current balance (starts at 0)\n- `createdAt` (string): ISO 8601 timestamp of wallet creation"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currency\": \"USD\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/wallets",
+                  "host": ["{{base_url}}"],
+                  "path": ["wallets"]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"currency\": \"USD\",\n  \"balance\": 0,\n  \"createdAt\": \"2025-12-14T10:30:00.000Z\"\n}"
+            },
+            {
+              "name": "Invalid Currency",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currency\": \"EUR\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/wallets",
+                  "host": ["{{base_url}}"],
+                  "path": ["wallets"]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"statusCode\": 400,\n  \"message\": [\"Currency must be USD\"],\n  \"error\": \"Bad Request\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Wallet Details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has wallet and transactions', function () {",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response).to.have.property('wallet');",
+                  "    pm.expect(response).to.have.property('transactions');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/wallets/:id",
+              "host": ["{{base_url}}"],
+              "path": ["wallets", ":id"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{wallet_id}}",
+                  "description": "Wallet ID (UUID)"
+                }
+              ]
+            },
+            "description": "Fetches wallet details including balance and complete transaction history.\n\n**Path Parameters:**\n- `id` (string, required): Wallet ID (UUID)\n\n**Response:**\n- `wallet` (object): Wallet details\n  - `id` (string): Wallet identifier\n  - `currency` (string): Wallet currency\n  - `balance` (number): Current balance\n  - `createdAt` (string): Creation timestamp\n- `transactions` (array): Array of transaction objects\n  - `id` (string): Transaction identifier\n  - `walletId` (string): Associated wallet ID\n  - `amount` (number): Transaction amount (negative for outgoing transfers)\n  - `type` (string): Transaction type (FUND or TRANSFER)\n  - `date` (string): Transaction timestamp\n  - `referenceWalletId` (string, optional): Other wallet ID for transfers"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/wallets/550e8400-e29b-41d4-a716-446655440000",
+                  "host": ["{{base_url}}"],
+                  "path": ["wallets", "550e8400-e29b-41d4-a716-446655440000"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"wallet\": {\n    \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n    \"currency\": \"USD\",\n    \"balance\": 150.50,\n    \"createdAt\": \"2025-12-14T10:30:00.000Z\"\n  },\n  \"transactions\": [\n    {\n      \"id\": \"trans-001\",\n      \"walletId\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"amount\": 200,\n      \"type\": \"FUND\",\n      \"date\": \"2025-12-14T10:31:00.000Z\"\n    },\n    {\n      \"id\": \"trans-002\",\n      \"walletId\": \"550e8400-e29b-41d4-a716-446655440000\",\n      \"amount\": -49.50,\n      \"type\": \"TRANSFER\",\n      \"date\": \"2025-12-14T10:32:00.000Z\",\n      \"referenceWalletId\": \"660e8400-e29b-41d4-a716-446655440001\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "Wallet Not Found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/wallets/invalid-id",
+                  "host": ["{{base_url}}"],
+                  "path": ["wallets", "invalid-id"]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"statusCode\": 404,\n  \"message\": \"Wallet not found\",\n  \"error\": \"Not Found\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Transactions",
+      "item": [
+        {
+          "name": "Fund Wallet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Balance updated correctly', function () {",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response).to.have.property('balance');",
+                  "    pm.expect(response.balance).to.be.above(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "idempotency-key",
+                "value": "{{$guid}}",
+                "description": "Optional: Ensures the same request isn't processed twice",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100.50\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/wallets/:id/fund",
+              "host": ["{{base_url}}"],
+              "path": ["wallets", ":id", "fund"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{wallet_id}}",
+                  "description": "Wallet ID to fund"
+                }
+              ]
+            },
+            "description": "Adds funds to a wallet. Supports idempotency via the `idempotency-key` header.\n\n**Path Parameters:**\n- `id` (string, required): Wallet ID (UUID)\n\n**Headers:**\n- `idempotency-key` (string, optional): Unique key to prevent duplicate operations\n\n**Request Body:**\n- `amount` (number, required): Amount to add (must be positive)\n\n**Response:**\n- Returns the updated wallet object with new balance\n\n**Idempotency:**\nIf you provide the same `idempotency-key` in multiple requests, the operation will only be executed once. Subsequent requests with the same key will return the current wallet state without modifying the balance."
+          },
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 100.50\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/wallets/550e8400-e29b-41d4-a716-446655440000/fund",
+                  "host": ["{{base_url}}"],
+                  "path": ["wallets", "550e8400-e29b-41d4-a716-446655440000", "fund"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"currency\": \"USD\",\n  \"balance\": 100.50,\n  \"createdAt\": \"2025-12-14T10:30:00.000Z\"\n}"
+            },
+            {
+              "name": "Invalid Amount",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": -50\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/wallets/550e8400-e29b-41d4-a716-446655440000/fund",
+                  "host": ["{{base_url}}"],
+                  "path": ["wallets", "550e8400-e29b-41d4-a716-446655440000", "fund"]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"statusCode\": 400,\n  \"message\": [\"amount must be a positive number\"],\n  \"error\": \"Bad Request\"\n}"
+            },
+            {
+              "name": "Idempotent Request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "idempotency-key",
+                    "value": "fund-12345"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 100\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/wallets/550e8400-e29b-41d4-a716-446655440000/fund",
+                  "host": ["{{base_url}}"],
+                  "path": ["wallets", "550e8400-e29b-41d4-a716-446655440000", "fund"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"currency\": \"USD\",\n  \"balance\": 100,\n  \"createdAt\": \"2025-12-14T10:30:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Transfer Between Wallets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Both wallets returned', function () {",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response).to.have.property('sender');",
+                  "    pm.expect(response).to.have.property('receiver');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "idempotency-key",
+                "value": "{{$guid}}",
+                "description": "Optional: Ensures the same transfer isn't processed twice",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toWalletId\": \"{{receiver_wallet_id}}\",\n  \"amount\": 50.25\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/wallets/:id/transfer",
+              "host": ["{{base_url}}"],
+              "path": ["wallets", ":id", "transfer"],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{wallet_id}}",
+                  "description": "Sender Wallet ID"
+                }
+              ]
+            },
+            "description": "Transfers funds from one wallet to another. Validates sufficient balance and prevents transfers to the same wallet. Supports idempotency.\n\n**Path Parameters:**\n- `id` (string, required): Sender wallet ID (UUID)\n\n**Headers:**\n- `idempotency-key` (string, optional): Unique key to prevent duplicate transfers\n\n**Request Body:**\n- `toWalletId` (string, required): Receiver wallet ID (UUID)\n- `amount` (number, required): Amount to transfer (must be positive)\n\n**Response:**\n- `sender` (object): Updated sender wallet\n- `receiver` (object): Updated receiver wallet\n\n**Validations:**\n- Sender must have sufficient balance\n- Both wallets must exist\n- Wallets must have the same currency\n- Cannot transfer to the same wallet\n- Amount must be positive\n\n**Idempotency:**\nProvide an `idempotency-key` header to ensure the transfer is only executed once, even if the request is retried."
+          },
+          "response": [
+            {
+              "name": "Success",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"toWalletId\": \"660e8400-e29b-41d4-a716-446655440001\",\n  \"amount\": 50.25\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/wallets/550e8400-e29b-41d4-a716-446655440000/transfer",
+                  "host": ["{{base_url}}"],
+                  "path": ["wallets", "550e8400-e29b-41d4-a716-446655440000", "transfer"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"sender\": {\n    \"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n    \"currency\": \"USD\",\n    \"balance\": 49.75,\n    \"createdAt\": \"2025-12-14T10:30:00.000Z\"\n  },\n  \"receiver\": {\n    \"id\": \"660e8400-e29b-41d4-a716-446655440001\",\n    \"currency\": \"USD\",\n    \"balance\": 50.25,\n    \"createdAt\": \"2025-12-14T10:35:00.000Z\"\n  }\n}"
+            },
+            {
+              "name": "Insufficient Funds",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"toWalletId\": \"660e8400-e29b-41d4-a716-446655440001\",\n  \"amount\": 1000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/wallets/550e8400-e29b-41d4-a716-446655440000/transfer",
+                  "host": ["{{base_url}}"],
+                  "path": ["wallets", "550e8400-e29b-41d4-a716-446655440000", "transfer"]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"statusCode\": 400,\n  \"message\": \"Insufficient funds\",\n  \"error\": \"Bad Request\"\n}"
+            },
+            {
+              "name": "Same Wallet Transfer",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"toWalletId\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"amount\": 50\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/wallets/550e8400-e29b-41d4-a716-446655440000/transfer",
+                  "host": ["{{base_url}}"],
+                  "path": ["wallets", "550e8400-e29b-41d4-a716-446655440000", "transfer"]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"statusCode\": 400,\n  \"message\": \"Cannot transfer to same wallet\",\n  \"error\": \"Bad Request\"\n}"
+            },
+            {
+              "name": "Receiver Not Found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"toWalletId\": \"invalid-wallet-id\",\n  \"amount\": 50\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/wallets/550e8400-e29b-41d4-a716-446655440000/transfer",
+                  "host": ["{{base_url}}"],
+                  "path": ["wallets", "550e8400-e29b-41d4-a716-446655440000", "transfer"]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"statusCode\": 404,\n  \"message\": \"Receiver wallet not found\",\n  \"error\": \"Not Found\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "wallet_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "receiver_wallet_id",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
+
